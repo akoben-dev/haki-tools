@@ -44,7 +44,11 @@ async function setup() {
       from: Number(el.dataset.stageFrom),
       to: Number(el.dataset.stageTo),
       start: el.dataset.stageStart,
-      end: el.dataset.stageEnd,
+      // data-stage-end-phone: a different end below 900px (the hero finishes
+      // fading its particles before the next section's text arrives).
+      end: el.dataset.stageEndPhone
+        ? () => (innerWidth < 900 ? el.dataset.stageEndPhone! : el.dataset.stageEnd ?? 'bottom top')
+        : el.dataset.stageEnd,
     }),
   );
 
@@ -77,7 +81,7 @@ async function particles(canvas: HTMLCanvasElement, keyframes: Keyframe[]) {
   root.classList.add('particles-ready');
   // Read-only snapshot for automated tests and debugging.
   Object.defineProperty(window, '__hakiMotion', {
-    get: () => ({ tier: root.dataset.motion, stage: scrollState.stage, display: renderer.displayStage }),
+    get: () => ({ tier: root.dataset.motion, stage: scrollState.stage, display: renderer.displayStage, idle: renderer.idle }),
   });
 
   const t0 = performance.now() / 1000;
@@ -89,6 +93,8 @@ async function particles(canvas: HTMLCanvasElement, keyframes: Keyframe[]) {
     const age = performance.now() / 1000 - t0;
     // Slow, cinematic settle for the opening morph; snappier afterwards.
     renderer.frame(scrollState.stage, dt, time, age < 2.8 ? 1.7 : 4.5);
+    // Nothing visible (phones after the hero): hide the canvas layer as well.
+    root.classList.toggle('particles-idle', renderer.idle);
     // Frame-time watchdog: if frames stay over ~28 ms, halve the particles once.
     if (!degraded && age > 3 && age < 8) {
       sampleTime += dt;
@@ -158,21 +164,23 @@ function reveals() {
 
 /** Statement text lights up one word at a time while its section is sticky. */
 function wordReveals() {
+  const mm = gsap.matchMedia();
   document.querySelectorAll<HTMLElement>('[data-words]').forEach((section) => {
     const words = section.querySelectorAll('.word');
-    gsap.fromTo(
-      words,
-      { opacity: 0.12 },
-      {
-        opacity: 1,
-        ease: 'none',
-        stagger: 0.5,
-        // Finish while the text is still pinned: 'bottom 150%' leaves the last
-        // half-screen of the sticky hold with every word lit, so smoothing
-        // (Lenis + scrub lag) catches up before the section scrolls away.
-        scrollTrigger: { trigger: section, start: 'top 60%', end: 'bottom 150%', scrub: 0.5 },
-      },
-    );
+    const reveal = (end: string, scrub: number) =>
+      gsap.fromTo(
+        words,
+        { opacity: 0.12 },
+        { opacity: 1, ease: 'none', stagger: 0.5, scrollTrigger: { trigger: section, start: 'top 60%', end, scrub } },
+      );
+    // Finish while the text is still pinned: 'bottom 150%' leaves the last
+    // half-screen of the sticky hold with every word lit, so smoothing
+    // (Lenis + scrub lag) catches up before the section scrolls away.
+    mm.add('(min-width: 900px)', () => void reveal('bottom 150%', 0.5));
+    // Phones scroll with flicks that cover a screen at a time, so the section is
+    // taller there (global.css) and the last full screen of the hold has every
+    // word lit, with less scrub lag.
+    mm.add('(max-width: 899px)', () => void reveal('bottom 200%', 0.25));
   });
 }
 

@@ -54,7 +54,8 @@ export interface StageWriter {
   from: number;
   to: number;
   start?: string;
-  end?: string;
+  /** A function is re-read on every refresh (e.g. when crossing a breakpoint). */
+  end?: string | (() => string);
 }
 
 const writers: ScrollTrigger[] = [];

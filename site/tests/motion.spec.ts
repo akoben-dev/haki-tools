@@ -78,3 +78,63 @@ test('without JavaScript every section is readable', async ({ browser }) => {
   await expect(page.locator('#lane-launch h3')).toBeVisible();
   await ctx.close();
 });
+
+test('statement: every word is fully lit while the text is still pinned', async ({ page }, info) => {
+  await page.goto(info.project.name === 'mobile' ? '/?motion=low' : '/?motion=full');
+  await expect(page.locator('html')).toHaveClass(/particles-ready/);
+  // Scroll to the last moment of the sticky hold: the section's bottom is one pixel below the viewport's.
+  await page.evaluate(() => {
+    const s = document.querySelector<HTMLElement>('[data-words]')!;
+    const top = s.getBoundingClientRect().top + scrollY;
+    window.scrollTo(0, top + s.offsetHeight - innerHeight - 1);
+  });
+  const state = () =>
+    page.evaluate(() => {
+      const s = document.querySelector<HTMLElement>('[data-words]')!;
+      const words = [...s.querySelectorAll<HTMLElement>('.word')].map((w) => Number(getComputedStyle(w).opacity));
+      return { min: Math.min(...words), stickyTop: Math.round(s.querySelector('.statement-sticky')!.getBoundingClientRect().top) };
+    });
+  await expect.poll(async () => (await state()).min, { timeout: 8000 }).toBe(1);
+  expect((await state()).stickyTop).toBe(0); // still pinned
+  // ...and it was already fully lit with a good stretch of the hold left (half a screen on desktop, a full one on phones).
+  const lead = info.project.name === 'mobile' ? 0.95 : 0.45;
+  await page.evaluate((lead) => {
+    const s = document.querySelector<HTMLElement>('[data-words]')!;
+    const top = s.getBoundingClientRect().top + scrollY;
+    window.scrollTo(0, top + s.offsetHeight - innerHeight - lead * innerHeight);
+  }, lead);
+  await expect.poll(async () => (await state()).min, { timeout: 8000 }).toBe(1);
+});
+
+test('phones: particles only form the hero logo, then fade out and stop drawing', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'phone-only behaviour');
+  await page.goto('/?motion=low');
+  await expect(page.locator('html')).toHaveClass(/particles-ready/);
+  await expect.poll(async () => (await motion(page)).display, { timeout: 8000 }).toBeGreaterThan(0.98);
+  expect((await motion(page)).idle).toBe(false);
+  await expect(page.locator('#particles')).toBeVisible();
+  // Every section after the hero: nothing drawn, canvas hidden.
+  for (const sel of ['[data-words]', '#services', '#lane-automate', '#why-it-matters', '#process', '#faq', '#contact']) {
+    await page.locator(sel).scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await motion(page)).idle, { timeout: 8000 }).toBe(true);
+    await expect(page.locator('#particles')).toBeHidden();
+  }
+  // Back at the top the logo comes back.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(async () => (await motion(page)).idle, { timeout: 8000 }).toBe(false);
+  await expect(page.locator('#particles')).toBeVisible();
+});
+
+test('desktop: the lane formations and contact logo still draw', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'desktop-only behaviour');
+  await page.goto('/?motion=full');
+  await expect(page.locator('html')).toHaveClass(/services-pinned/);
+  await page.locator('[data-lane]').first().scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, (window as any).__hakiLaneStops()[1]));
+  await expect.poll(async () => Math.round((await motion(page)).display * 100) / 100, { timeout: 8000 }).toBe(5);
+  expect((await motion(page)).idle).toBe(false);
+  await scrollToFraction(page, 1);
+  await expect.poll(async () => (await motion(page)).display, { timeout: 8000 }).toBeGreaterThan(10.9);
+  expect((await motion(page)).idle).toBe(false);
+  await expect(page.locator('#particles')).toBeVisible();
+});

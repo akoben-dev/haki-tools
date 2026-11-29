@@ -24,7 +24,7 @@ export interface Keyframe extends Placement {
   /** Extra noise at rest (0 = crisp formation, 1 = loose cloud). */
   disperse: number;
   /** Override used below the 900px breakpoint (stacked layout). */
-  mobile?: Partial<Placement>;
+  mobile?: Partial<Placement & { target: TargetName; disperse: number }>;
 }
 
 const vertexShader = /* glsl */ `
@@ -115,6 +115,8 @@ export class ParticleRenderer {
   private pointerForce = 0;
   /** Stage currently drawn (damped toward the target stage). */
   displayStage: number;
+  /** True while nothing is visible and frames are skipped. */
+  idle = false;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -130,7 +132,7 @@ export class ParticleRenderer {
     this.renderer.setClearColor(0x000000, 0);
 
     for (const kf of keyframes) {
-      if (!this.shapes.has(kf.target)) this.shapes.set(kf.target, buildTarget(kf.target, count, logoSvg));
+      for (const t of [kf.target, kf.mobile?.target]) if (t && !this.shapes.has(t)) this.shapes.set(t, buildTarget(t, count, logoSvg));
     }
 
     const seeds = new Float32Array(count * 4);
@@ -198,10 +200,10 @@ export class ParticleRenderer {
     const halfMin = Math.min(this.w, this.h) / 2;
     this.placed = this.keyframes.map((kf) => {
       const p = { ...kf, ...(mobile ? kf.mobile : {}) };
-      const src = this.shapes.get(kf.target)!;
+      const src = this.shapes.get(p.target)!;
       const out = new Float32Array(src.length);
-      const sx = kf.target === 'field' ? (this.w / 2) * p.scale : halfMin * p.scale;
-      const sy = kf.target === 'field' ? (this.h / 2) * p.scale : halfMin * p.scale;
+      const sx = p.target === 'field' ? (this.w / 2) * p.scale : halfMin * p.scale;
+      const sy = p.target === 'field' ? (this.h / 2) * p.scale : halfMin * p.scale;
       const ox = p.x * (this.w / 2);
       const oy = p.y * (this.h / 2);
       for (let i = 0; i < src.length; i += 3) {
@@ -249,7 +251,6 @@ export class ParticleRenderer {
     const s = this.displayStage;
     const i = Math.min(Math.floor(s), last - 1);
     const f = s - i;
-    this.usePair(i, i + 1);
 
     const mobile = this.w < 900;
     const a = { ...this.keyframes[i], ...(mobile ? this.keyframes[i].mobile : {}) };
@@ -259,6 +260,14 @@ export class ParticleRenderer {
     u.uMorph.value = f;
     u.uTime.value = time;
     u.uOpacity.value = lerp(a.opacity, b.opacity, e);
+    // Fully transparent: draw one last (empty) frame to clear the canvas, then
+    // stop drawing until something is visible again. Saves the GPU work on
+    // phones after the hero and in the hidden sections everywhere; the pixels
+    // on screen are the same either way.
+    const blank = u.uOpacity.value <= 0.001;
+    if (blank && this.idle) return;
+    this.idle = blank;
+    this.usePair(i, i + 1);
     u.uDisperse.value = lerp(a.disperse, b.disperse, e);
     u.uPointerForce.value += (this.pointerForce - u.uPointerForce.value) * Math.min(1, dt * 4);
     this.renderer.render(this.scene, this.camera);

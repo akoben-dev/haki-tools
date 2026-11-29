@@ -59,6 +59,7 @@ p { margin: 0; }
 /* ── Particle stage ─────────────────────────────────────────────── */
 #particles { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; }
 html.particles-ready #particles { opacity: 1; }
+html.particles-idle #particles { visibility: hidden; }
 html[data-motion='reduced'] #particles, html[data-motion='static'] #particles { display: none; }
 main, .site-footer { position: relative; z-index: 1; }
 
@@ -130,6 +131,11 @@ html[data-motion='full'] .hero-mark, html[data-motion='low'] .hero-mark { visibi
 .statement-text { font: 600 clamp(2rem, 5.2vw, 4.6rem)/1.08 var(--font-display); letter-spacing: -0.025em; max-width: 20ch; }
 html[data-motion='full'] .statement, html[data-motion='low'] .statement { height: 240vh; padding: 0; }
 html[data-motion='full'] .statement-sticky, html[data-motion='low'] .statement-sticky { position: sticky; top: 0; height: 100vh; display: grid; align-items: center; }
+@media (max-width: 899px) {
+  /* Phones: one extra screen of hold so every word is lit before Services arrives (motion.ts wordReveals). */
+  html[data-motion='full'] .statement, html[data-motion='low'] .statement { height: 300vh; }
+  html[data-motion='full'] .statement-sticky, html[data-motion='low'] .statement-sticky { height: 100svh; }
+}
 .statement-text .word { display: inline-block; }
 .statement-text em { font-style: normal; color: var(--mint); }
 

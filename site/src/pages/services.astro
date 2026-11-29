@@ -25,7 +25,8 @@ const { keyframes, cta } = servicesKeyframes(lanes.map((l) => l.data.particle));
     const Content = rendered[i].Content;
     return (
       <section class="service-block" id={lane.id} aria-labelledby={`${lane.id}-title`}
-        data-stage-from={1 + i} data-stage-to={2 + i} data-stage-start="top 80%" data-stage-end="top 25%">
+        data-stage-from={1 + i} data-stage-to={2 + i} data-stage-start="top 80%" data-stage-end="top 25%"
+        data-stage-end-phone={i === 0 ? 'top 60%' : undefined}>
         <div class="wrap">
           <article class="lane" data-reveal>
             <span class="lane-number" aria-hidden="true">{lane.data.lane}</span>
