@@ -6,7 +6,7 @@ interface Props { stageFrom: number; stageTo: number }
 const { stageFrom, stageTo } = Astro.props;
 const hero = (await getEntry('copy', 'hero'))!.data;
 ---
-<section class="hero" data-hero aria-labelledby="hero-heading" data-stage-from={stageFrom} data-stage-to={stageTo} data-stage-start="top top" data-stage-end="bottom top">
+<section class="hero" data-hero aria-labelledby="hero-heading" data-stage-from={stageFrom} data-stage-to={stageTo} data-stage-start="top top" data-stage-end="bottom top" data-stage-end-phone="bottom 80%">
   <div class="hero-inner">
     <div data-hero-copy>
       <p class="eyebrow" data-hero-item>{hero.eyebrow}</p>

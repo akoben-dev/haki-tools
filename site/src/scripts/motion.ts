@@ -44,7 +44,11 @@ async function setup() {
       from: Number(el.dataset.stageFrom),
       to: Number(el.dataset.stageTo),
       start: el.dataset.stageStart,
-      end: el.dataset.stageEnd,
+      // data-stage-end-phone: a different end below 900px (the hero finishes
+      // fading its particles before the next section's text arrives).
+      end: el.dataset.stageEndPhone
+        ? () => (innerWidth < 900 ? el.dataset.stageEndPhone! : el.dataset.stageEnd ?? 'bottom top')
+        : el.dataset.stageEnd,
     }),
   );
 
@@ -77,7 +81,7 @@ async function particles(canvas: HTMLCanvasElement, keyframes: Keyframe[]) {
   root.classList.add('particles-ready');
   // Read-only snapshot for automated tests and debugging.
   Object.defineProperty(window, '__hakiMotion', {
-    get: () => ({ tier: root.dataset.motion, stage: scrollState.stage, display: renderer.displayStage }),
+    get: () => ({ tier: root.dataset.motion, stage: scrollState.stage, display: renderer.displayStage, idle: renderer.idle }),
   });
 
   const t0 = performance.now() / 1000;
@@ -89,6 +93,8 @@ async function particles(canvas: HTMLCanvasElement, keyframes: Keyframe[]) {
     const age = performance.now() / 1000 - t0;
     // Slow, cinematic settle for the opening morph; snappier afterwards.
     renderer.frame(scrollState.stage, dt, time, age < 2.8 ? 1.7 : 4.5);
+    // Nothing visible (phones after the hero): hide the canvas layer as well.
+    root.classList.toggle('particles-idle', renderer.idle);
     // Frame-time watchdog: if frames stay over ~28 ms, halve the particles once.
     if (!degraded && age > 3 && age < 8) {
       sampleTime += dt;
@@ -158,18 +164,23 @@ function reveals() {
 
 /** Statement text lights up one word at a time while its section is sticky. */
 function wordReveals() {
+  const mm = gsap.matchMedia();
   document.querySelectorAll<HTMLElement>('[data-words]').forEach((section) => {
     const words = section.querySelectorAll('.word');
-    gsap.fromTo(
-      words,
-      { opacity: 0.12 },
-      {
-        opacity: 1,
-        ease: 'none',
-        stagger: 0.5,
-        scrollTrigger: { trigger: section, start: 'top 60%', end: 'bottom bottom', scrub: 0.5 },
-      },
-    );
+    const reveal = (end: string, scrub: number) =>
+      gsap.fromTo(
+        words,
+        { opacity: 0.12 },
+        { opacity: 1, ease: 'none', stagger: 0.5, scrollTrigger: { trigger: section, start: 'top 60%', end, scrub } },
+      );
+    // Finish while the text is still pinned: 'bottom 150%' leaves the last
+    // half-screen of the sticky hold with every word lit, so smoothing
+    // (Lenis + scrub lag) catches up before the section scrolls away.
+    mm.add('(min-width: 900px)', () => void reveal('bottom 150%', 0.5));
+    // Phones scroll with flicks that cover a screen at a time, so the section is
+    // taller there (global.css) and the last full screen of the hold has every
+    // word lit, with less scrub lag.
+    mm.add('(max-width: 899px)', () => void reveal('bottom 200%', 0.25));
   });
 }
 
@@ -204,25 +215,50 @@ function servicesTrack() {
 
   mm.add(caps.tier === 'full' ? '(min-width: 900px)' : '(min-width: 99999px)', () => {
     root.classList.add('services-pinned');
-    stageWriter({ trigger: intro, from: base - 1, to: base, start: 'top 75%', end: 'bottom 35%' });
+    // The first formation assembles only as the first lane arrives, so the
+    // intro text never has a half-formed cloud behind it.
+    stageWriter({ trigger: intro, from: base - 1, to: base, start: 'bottom 70%', end: 'bottom top' });
+    const n = lanes.length;
     const distance = () => track.scrollWidth - innerWidth;
-    gsap.to(track, {
-      x: () => -distance(),
-      ease: 'none',
-      scrollTrigger: {
-        trigger: track,
-        start: 'top top',
-        end: () => '+=' + distance(),
-        pin: true,
-        scrub: 0.8,
-        invalidateOnRefresh: true,
-        // Settle on a lane rather than resting between two.
-        snap: { snapTo: 1 / (lanes.length - 1), duration: { min: 0.3, max: 0.9 }, delay: 0.12, ease: 'power2.inOut', inertia: false },
-        onUpdate: (self) => writeStage(base + self.progress * (lanes.length - 1)),
-        onLeave: () => writeStage(base + lanes.length - 1),
-        onLeaveBack: () => writeStage(base),
+    // Move, then hold, for each lane: the hold is scroll you spend with the
+    // lane's text in place and its formation finished, so it's hard to skim past.
+    const MOVE = 1;
+    const HOLD = 1.2;
+    let st: ScrollTrigger | undefined;
+    const tl = gsap.timeline({
+      defaults: { ease: 'power1.inOut' },
+      onUpdate: () => {
+        // Only while pinned: after a jump past the section the scrub keeps
+        // catching up and must not overwrite later sections' stages.
+        if (!st?.isActive) return;
+        const d = distance();
+        if (d > 0) writeStage(base + (-Number(gsap.getProperty(track, 'x')) / d) * (n - 1));
       },
     });
+    // Each lane's label sits in the middle of its hold, so snapping to the
+    // nearest label never skips a lane.
+    const hold = (i: number) => tl.to({}, { duration: HOLD / 2 }).addLabel(`lane${i}`).to({}, { duration: HOLD / 2 });
+    hold(0);
+    for (let i = 1; i < n; i++) {
+      tl.to(track, { x: () => (-distance() * i) / (n - 1), duration: MOVE });
+      hold(i);
+    }
+    st = ScrollTrigger.create({
+      animation: tl,
+      trigger: track,
+      start: 'top top',
+      // About 1.3 screens of scrolling per lane.
+      end: () => '+=' + innerHeight * 1.3 * n,
+      pin: true,
+      scrub: 0.8,
+      invalidateOnRefresh: true,
+      // Settle on a lane rather than resting between two.
+      snap: { snapTo: 'labels', duration: { min: 0.3, max: 0.9 }, delay: 0.12, ease: 'power2.inOut', inertia: false },
+      onLeave: () => writeStage(base + n - 1),
+      onLeaveBack: () => writeStage(base),
+    });
+    // Scroll position where each lane is settled (for tests).
+    (window as any).__hakiLaneStops = () => Array.from(lanes, (_, i) => st!.labelToScroll(`lane${i}`));
     return () => root.classList.remove('services-pinned');
   });
 
