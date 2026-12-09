@@ -42,7 +42,7 @@ Region: `us-east-1`. Prices are AWS list prices in USD, before tax, as of Novemb
 | C4 | CloudWatch Logs group for the Lambda, 30-day retention | Troubleshooting; metadata only, no message bodies | $0 (5 GB free) → <$0.01 | Approved 2026-11-18, created |
 | C5 | SSM Parameter Store `SecureString` `/haki/contact/hmac-key` (standard tier, AWS-managed key) | Secret that signs the anti-bot timestamp | $0 → $0 | Approved 2026-11-18, created |
 | C6 | CloudWatch alarm on the contact API's 5xx responses (Lambda crash or SES failure) + SNS topic emailing Everett | Tells you if the form breaks | $0 (10 alarms free) → $0.10 | Approved 2026-11-18, created |
-| C7 | SSM Parameter Store `SecureString` `/haki/contact/turnstile-secret` (standard tier, AWS-managed key). Terraform creates it holding the placeholder `unset`; Everett puts the real Cloudflare Turnstile secret in himself (see [TURNSTILE.md](TURNSTILE.md)). Also lets the Lambda's existing role read it (a policy change, not a new resource). | Secret key for the form's CAPTCHA check | $0 → $0 | **Awaiting Everett's approval** |
+| C7 | SSM Parameter Store `SecureString` `/haki/contact/turnstile-secret` (standard tier, AWS-managed key). Terraform creates it holding the placeholder `unset`; Everett puts the real Cloudflare Turnstile secret in himself (see [TURNSTILE.md](TURNSTILE.md)). Also lets the Lambda's existing role read it (a policy change, not a new resource). | Secret key for the form's CAPTCHA check | $0 → $0 | Approved 2026-12-09, created |
 
 **Subtotal C:** $0 inside the free tier, about $0.12/month worst case.
 
