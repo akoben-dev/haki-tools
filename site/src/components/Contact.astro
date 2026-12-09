@@ -80,6 +80,15 @@ if ([...laneTitles].sort().join('|') !== [...PROJECT_TYPES].sort().join('|'))
           <input type="hidden" name="started_at" value="" />
           <input type="hidden" name="token" value="" />
         </div>
+        {site.turnstileSiteKey && (
+          <div class="turnstile">
+            <!-- Cloudflare Turnstile draws here once the form scrolls near (see scripts/form.ts).
+                 Most visitors never see it; a few get a one-click check. -->
+            <div data-turnstile data-sitekey={site.turnstileSiteKey}></div>
+            <p class="field-error" data-error-for="turnstile" aria-live="polite"></p>
+            <noscript><p class="form-note">This form needs JavaScript for its spam check. Without it, please email <a href={`mailto:${site.fallbackEmail}`}>{site.fallbackEmail}</a>.</p></noscript>
+          </div>
+        )}
         <div class="form-footer">
           <button class="btn btn-primary" type="submit">{site.cta.label} <span class="arrow" aria-hidden="true">→</span></button>
           <p class="form-status" data-form-status role="status" aria-live="polite"></p>

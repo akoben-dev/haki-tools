@@ -1,15 +1,17 @@
 // C3: contact form handler (Node.js 22, no dependencies beyond the runtime's AWS SDK).
 //   GET  /api/contact/token  -> { token } : HMAC-signed timestamp, fetched by the form's JS
-//   POST /api/contact        -> validates, filters spam, emails Everett through SES
+//   POST /api/contact        -> validates, filters spam (honeypot, HMAC timestamp, heuristics,
+//                               Cloudflare Turnstile), emails Everett through SES
 // Request bodies are never logged; logs hold only an outcome and sizes.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { SSMClient, GetParameterCommand } from '@aws-sdk/client-ssm';
 import { spamReason } from './spam.mjs';
+import { verifyTurnstile } from './turnstile.mjs';
 
 const ses = new SESv2Client({});
 const ssm = new SSMClient({});
-const { FROM_ADDRESS, TO_ADDRESS, HMAC_PARAM } = process.env;
+const { FROM_ADDRESS, TO_ADDRESS, HMAC_PARAM, TURNSTILE_PARAM } = process.env;
 const MIN_FILL_MS = 3000;
 const MAX_TOKEN_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_URLS = 3;
@@ -19,6 +21,18 @@ const hmacKey = () =>
   (keyPromise ??= ssm
     .send(new GetParameterCommand({ Name: HMAC_PARAM, WithDecryption: true }))
     .then((r) => r.Parameter.Value));
+
+// Turnstile secret: re-read every 5 minutes, so the value Everett puts in SSM
+// takes effect without a redeploy.
+let turnstileCache = { at: 0, value: null };
+async function turnstileSecret(now) {
+  if (!TURNSTILE_PARAM) return '';
+  if (turnstileCache.value === null || now - turnstileCache.at > 5 * 60 * 1000) {
+    const r = await ssm.send(new GetParameterCommand({ Name: TURNSTILE_PARAM, WithDecryption: true }));
+    turnstileCache = { at: now, value: r.Parameter.Value };
+  }
+  return turnstileCache.value;
+}
 
 const sign = async (ts) => createHmac('sha256', await hmacKey()).update(String(ts)).digest('base64url');
 
@@ -146,6 +160,19 @@ export async function handler(event) {
   const spam = spamReason(data);
   if (spam) return log({ outcome: `spam:${spam}` }), done();
 
+  // Turnstile (CAPTCHA) last, so a field error above does not spend the one-use token.
+  const ts = await verifyTurnstile({ token: input['cf-turnstile-response'], secret: await turnstileSecret(now) });
+  if (ts === 'missing') {
+    // No widget token: almost always a bot posting straight at the API, but it is also
+    // what a visitor without JavaScript sends. Tell them (nothing is sent either way).
+    log({ outcome: 'spam:turnstile-missing', token });
+    return wantsJson
+      ? json(400, { ok: false, errors: { turnstile: 'Please complete the verification check above the button.' } })
+      : redirect('/contact/verify/');
+  }
+  if (ts === 'misconfigured') console.error('TURNSTILE_MISCONFIGURED: Cloudflare rejected the secret in SSM; messages are passing unchecked');
+  if (ts.startsWith('failed')) return log({ outcome: 'spam:turnstile', why: ts.slice(7) }), done();
+
   const subject = oneLine(`New inquiry: ${data.business_name} (${data.project_type || 'Not sure yet'})`).slice(0, 150);
   try {
     await ses.send(
@@ -161,6 +188,6 @@ export async function handler(event) {
     log({ outcome: 'send-failed', error: err?.name });
     return wantsJson ? json(502, { ok: false }) : errorPage();
   }
-  log({ outcome: 'sent', token, chars: data.description.length });
+  log({ outcome: 'sent', token, turnstile: ts, chars: data.description.length });
   return done();
 }

@@ -36,6 +36,19 @@ resource "aws_ssm_parameter" "hmac" {
   value = random_password.hmac.result
 }
 
+# C7: Cloudflare Turnstile secret key (the form's CAPTCHA). Terraform only creates the
+# parameter with the placeholder "unset" (which leaves Turnstile switched off);
+# Everett then puts the real secret in himself with `aws ssm put-parameter --overwrite`,
+# so it never passes through Terraform, its state, or this repo.
+resource "aws_ssm_parameter" "turnstile" {
+  name  = "/haki/contact/turnstile-secret"
+  type  = "SecureString"
+  value = "unset"
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 # C4
 resource "aws_cloudwatch_log_group" "contact" {
   name              = "/aws/lambda/haki-contact"
@@ -67,7 +80,7 @@ data "aws_iam_policy_document" "contact" {
   statement {
     sid       = "ReadKey"
     actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.hmac.arn]
+    resources = [aws_ssm_parameter.hmac.arn, aws_ssm_parameter.turnstile.arn]
   }
   statement {
     sid       = "SendFromWebsite"
@@ -90,7 +103,7 @@ resource "aws_iam_role_policy" "contact" {
 data "archive_file" "contact" {
   type        = "zip"
   source_dir  = "${path.module}/lambda/contact"
-  excludes    = ["spam.test.mjs"]
+  excludes    = ["spam.test.mjs", "turnstile.test.mjs"]
   output_path = "${path.module}/.build/contact.zip"
 }
 
@@ -107,9 +120,10 @@ resource "aws_lambda_function" "contact" {
 
   environment {
     variables = {
-      FROM_ADDRESS = "Haki Tools website <${local.contact_from}>"
-      TO_ADDRESS   = var.contact_to
-      HMAC_PARAM   = aws_ssm_parameter.hmac.name
+      FROM_ADDRESS    = "Haki Tools website <${local.contact_from}>"
+      TO_ADDRESS      = var.contact_to
+      HMAC_PARAM      = aws_ssm_parameter.hmac.name
+      TURNSTILE_PARAM = aws_ssm_parameter.turnstile.name
     }
   }
 
