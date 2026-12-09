@@ -60,7 +60,9 @@ resource "aws_cloudfront_response_headers_policy" "security" {
       override = true
       content_security_policy = join("; ", [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline'",
+        # Cloudflare Turnstile (contact form CAPTCHA): its script, and the iframe it draws.
+        "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+        "frame-src https://challenges.cloudflare.com",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data:",
         "font-src 'self'",

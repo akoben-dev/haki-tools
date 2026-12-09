@@ -42,6 +42,7 @@ Region: `us-east-1`. Prices are AWS list prices in USD, before tax, as of Novemb
 | C4 | CloudWatch Logs group for the Lambda, 30-day retention | Troubleshooting; metadata only, no message bodies | $0 (5 GB free) → <$0.01 | Approved 2026-11-18, created |
 | C5 | SSM Parameter Store `SecureString` `/haki/contact/hmac-key` (standard tier, AWS-managed key) | Secret that signs the anti-bot timestamp | $0 → $0 | Approved 2026-11-18, created |
 | C6 | CloudWatch alarm on the contact API's 5xx responses (Lambda crash or SES failure) + SNS topic emailing Everett | Tells you if the form breaks | $0 (10 alarms free) → $0.10 | Approved 2026-11-18, created |
+| C7 | SSM Parameter Store `SecureString` `/haki/contact/turnstile-secret` (standard tier, AWS-managed key). Terraform creates it holding the placeholder `unset`; Everett puts the real Cloudflare Turnstile secret in himself (see [TURNSTILE.md](TURNSTILE.md)). Also lets the Lambda's existing role read it (a policy change, not a new resource). | Secret key for the form's CAPTCHA check | $0 → $0 | **Awaiting Everett's approval** |
 
 **Subtotal C:** $0 inside the free tier, about $0.12/month worst case.
 
@@ -55,12 +56,12 @@ Region: `us-east-1`. Prices are AWS list prices in USD, before tax, as of Novemb
 
 ## Purchases
 
-None needed. The domain is already registered at Namecheap; the planned font is open-source (SIL OFL); Route 53 is **not** used (DNS stays at Namecheap, which saves $0.50/month per hosted zone). If a purchase ever comes up (a paid font, a WAF), it gets its own line here and its own approval.
+None needed. Cloudflare Turnstile (the contact form's CAPTCHA) is on Cloudflare's free plan: $0, no card needed, and the domain's DNS stays at Namecheap. The domain is already registered at Namecheap; the planned font is open-source (SIL OFL); Route 53 is **not** used (DNS stays at Namecheap, which saves $0.50/month per hosted zone). If a purchase ever comes up (a paid font, a WAF), it gets its own line here and its own approval.
 
 ## Deliberately not included (and why)
 
 | Item | Cost | Why not now |
 |---|---|---|
-| AWS WAF | about $6+/month | HTTP API throttling, the honeypot and the SES sandbox cap already limit abuse. Revisit if spam appears. |
+| AWS WAF | about $6+/month | HTTP API throttling, the honeypot and the SES sandbox cap already limit abuse. Spam did appear (Dec 2026); Turnstile (free) was chosen over WAF first. |
 | Route 53 hosted zone | $0.50/month | DNS stays at Namecheap, per the brief and the Epic/Google verification records |
 | CloudFront flat-rate plan | varies | Check at S2 whether it beats pay-as-you-go; pay-as-you-go is assumed above |

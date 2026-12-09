@@ -1,0 +1,13 @@
+---
+// Where a no-JavaScript form post lands: the spam check (Cloudflare Turnstile) needs JS,
+// so the backend sends nothing and redirects here instead of pretending it worked.
+import Base from '../../layouts/Base.astro';
+import { site } from '../../config/site';
+---
+<Base title="One more step" noindex>
+  <article class="page prose">
+    <h1>Your message wasn't sent yet.</h1>
+    <p class="meta">The form's spam check needs JavaScript, and it looks like it didn't run. Please turn JavaScript on and try again, or just email <a href={`mailto:${site.fallbackEmail}`}>{site.fallbackEmail}</a>.</p>
+    <p style="margin-top:32px"><a class="btn btn-primary" href="/#contact">Back to the form</a></p>
+  </article>
+</Base>
