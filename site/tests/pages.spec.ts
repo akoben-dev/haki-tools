@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('every page answers with real content and the haki.tools canonical', async ({ page }) => {
   for (const [path, heading] of [
     ['/', 'Technology to better your business.'],
-    ['/services', 'Four clear paths. All built around your business.'],
+    ['/services', 'Five clear paths. All built around your business.'],
     ['/privacy', 'Privacy policy'],
     ['/contact/thanks', "You're in."],
   ] as const) {

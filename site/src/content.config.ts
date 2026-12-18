@@ -4,7 +4,7 @@
 import { defineCollection, z } from 'astro:content';
 import { file, glob } from 'astro/loaders';
 
-const particleTarget = z.enum(['field', 'logo', 'web', 'growth', 'network', 'rings']);
+const particleTarget = z.enum(['field', 'logo', 'web', 'growth', 'network', 'rings', 'audit']);
 
 const link = z.object({ label: z.string(), href: z.string() });
 
