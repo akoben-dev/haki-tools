@@ -6,7 +6,7 @@
 // Output: Float32Array of N*3 positions in "shape units" (fits a 2×2 box
 // centred on 0, y up). The renderer places and scales them per viewport.
 
-export type TargetName = 'field' | 'logo' | 'web' | 'growth' | 'network' | 'rings' | 'check' | 'steps';
+export type TargetName = 'field' | 'logo' | 'web' | 'growth' | 'network' | 'rings' | 'check' | 'steps' | 'audit';
 
 const RES = 512; // raster resolution for sampling
 
@@ -208,6 +208,40 @@ const drawings: Record<Exclude<TargetName, 'field' | 'logo'>, { aspect: number; 
         ctx.fillRect(0, -s * 0.004, s * (i % 6 === 0 ? 0.03 : 0.015), s * 0.008);
         ctx.restore();
       }
+    },
+  },
+  // Audit: a checklist on a clipboard, read closely through a loupe.
+  audit: {
+    aspect: 0.85,
+    draw(ctx, s) {
+      const W = s * 0.85, H = s;
+      ctx.lineWidth = s * 0.022;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      roundRect(ctx, W * 0.12, H * 0.08, W * 0.76, H * 0.8, s * 0.04);
+      ctx.stroke();
+      roundRect(ctx, W * 0.36, H * 0.03, W * 0.28, H * 0.08, s * 0.025);
+      ctx.stroke();
+      const rows = [0.28, 0.44, 0.6];
+      rows.forEach((y) => {
+        ctx.beginPath();
+        ctx.arc(W * 0.26, H * y, s * 0.032, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(W * 0.22, H * y);
+        ctx.lineTo(W * 0.245, H * (y + 0.022));
+        ctx.lineTo(W * 0.3, H * (y - 0.03));
+        ctx.stroke();
+        ctx.fillRect(W * 0.38, H * (y - 0.011), W * 0.36, H * 0.022);
+      });
+      ctx.lineWidth = s * 0.03;
+      ctx.beginPath();
+      ctx.arc(W * 0.6, H * 0.78, s * 0.1, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(W * 0.67, H * 0.85);
+      ctx.lineTo(W * 0.8, H * 0.96);
+      ctx.stroke();
     },
   },
   // Statement ("they do real work"): a check mark inside a ring — job done.
